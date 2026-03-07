@@ -1,0 +1,1958 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>WOD Journal</title>
+
+<!-- PWA Meta Tags -->
+<meta name="application-name" content="WOD Journal">
+<meta name="description" content="CrossFit training journal with handwriting and database">
+<meta name="theme-color" content="#ff4747">
+<meta name="mobile-web-app-capable" content="yes">
+
+<!-- iOS / Safari PWA -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="WOD Journal">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect width='512' height='512' fill='%230e0e0e'/%3E%3Ctext x='50%25' y='54%25' dominant-baseline='middle' text-anchor='middle' font-size='300' font-family='serif'%3E🏋️%3C/text%3E%3Ctext x='50%25' y='88%25' dominant-baseline='middle' text-anchor='middle' font-size='72' font-family='sans-serif' font-weight='900' fill='%23ff4747' letter-spacing='4'%3EWOD%3C/text%3E%3C/svg%3E">
+
+<!-- Web App Manifest (inline) -->
+<link rel="manifest" href="data:application/manifest+json,%7B%22name%22%3A%22WOD+Journal%22%2C%22short_name%22%3A%22WOD%22%2C%22description%22%3A%22CrossFit+training+journal%22%2C%22start_url%22%3A%22.%2F%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230e0e0e%22%2C%22theme_color%22%3A%22%23ff4747%22%2C%22orientation%22%3A%22any%22%2C%22icons%22%3A%5B%7B%22src%22%3A%22data%3Aimage%2Fsvg%2Bxml%2C%253Csvg+xmlns%3D'http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg'+viewBox%3D'0+0+512+512'%253E%253Crect+width%3D'512'+height%3D'512'+fill%3D'%25230e0e0e'%2F%253E%253Ctext+x%3D'50%2525'+y%3D'54%2525'+dominant-baseline%3D'middle'+text-anchor%3D'middle'+font-size%3D'300'+font-family%3D'serif'%253E%25F0%259F%258F%258B%25EF%25B8%258F%253C%2Ftext%253E%253C%2Fsvg%253E%22%2C%22sizes%22%3A%22512x512%22%2C%22type%22%3A%22image%2Fsvg%2Bxml%22%7D%5D%7D">
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=DM+Mono:wght@400;500&family=Barlow+Condensed:wght@300;400;600;700;900&display=swap');
+
+  :root {
+    --bg: #000000;
+    --surface: #0a0a0a;
+    --surface2: #111111;
+    --border: #222222;
+    --accent: #ffffff;
+    --accent2: #ffffff;
+    --text: #ffffff;
+    --muted: #555;
+    --canvas-bg: #000;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-user-select: none; user-select: none; }
+
+  /* Re-enable selection only on actual input fields */
+  input, textarea, select { -webkit-user-select: text; user-select: text; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Barlow Condensed', sans-serif;
+    height: 100dvh;
+    overflow: hidden;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .app-outer {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  /* HEADER */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    flex-shrink: 0;
+  }
+
+  .logo {
+    font-family: 'Black Han Sans', sans-serif;
+    font-size: 28px;
+    letter-spacing: 2px;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+
+  .logo span { color: var(--accent2); }
+
+  .header-date {
+    font-size: 13px;
+    color: var(--muted);
+    font-family: 'DM Mono', monospace;
+    letter-spacing: 1px;
+  }
+
+  nav {
+    display: flex;
+    gap: 4px;
+  }
+
+  .nav-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    padding: 6px 14px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.15s;
+  }
+
+  .nav-btn:hover, .nav-btn.active {
+    background: var(--accent);
+    color: #000;
+    border-color: var(--accent);
+  }
+
+  /* MAIN LAYOUT */
+  .app { display: flex; flex: 1; overflow: hidden; min-height: 0; }
+
+  /* SIDEBAR */
+  .sidebar {
+    width: 280px;
+    min-width: 280px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .sidebar-header {
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .sidebar-title {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+    flex: 1;
+  }
+
+  .new-btn {
+    background: var(--accent);
+    color: #000;
+    border: none;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    padding: 6px 12px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.15s;
+  }
+
+  .new-btn:hover { background: #fff; }
+
+  .workout-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px;
+  }
+
+  .workout-list::-webkit-scrollbar { width: 4px; }
+  .workout-list::-webkit-scrollbar-track { background: transparent; }
+  .workout-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .workout-item {
+    padding: 12px;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    cursor: pointer;
+    transition: all 0.15s;
+    margin-bottom: 4px;
+  }
+
+  .workout-item:hover { border-color: var(--border); background: var(--surface2); }
+  .workout-item.selected { border-color: var(--accent); background: var(--surface2); }
+
+  .wi-date {
+    font-family: 'DM Mono', monospace;
+    font-size: 10px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    margin-bottom: 4px;
+  }
+
+  .wi-name {
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    text-transform: uppercase;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+
+  .wi-tags {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+
+  .tag {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    padding: 2px 6px;
+    border-radius: 1px;
+    text-transform: uppercase;
+  }
+
+  .tag-amrap { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.3); }
+  .tag-emom { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.3); }
+  .tag-fortime { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.3); }
+  .tag-strength { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.3); }
+  .tag-cardio { background: rgba(255,255,255,0.1); color: #fff; border: 1px solid rgba(255,255,255,0.3); }
+  .tag-custom { background: rgba(255,255,255,0.05); color: var(--muted); border: 1px solid var(--border); }
+
+  /* MAIN PANEL */
+  .main-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* VIEWS */
+  .view { display: none; flex: 1; flex-direction: column; overflow: hidden; }
+  .view.active { display: flex; }
+
+  /* JOURNAL VIEW */
+  .journal-top {
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    gap: 10px;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    background: var(--surface2);
+    flex-shrink: 0;
+  }
+
+  .field-group {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .field-label {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .field-input {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 15px;
+    font-weight: 600;
+    padding: 6px 10px;
+    outline: none;
+    width: 100%;
+    transition: border-color 0.15s;
+  }
+
+  .field-input:focus { border-color: var(--accent); }
+
+  select.field-input {
+    cursor: pointer;
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23666'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 8px center;
+    padding-right: 28px;
+  }
+
+  .save-btn {
+    background: var(--accent);
+    color: #000;
+    border: none;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 14px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    padding: 8px 20px;
+    cursor: pointer;
+    text-transform: uppercase;
+    align-self: flex-end;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+
+  .save-btn:hover { background: #fff; }
+
+  .delete-btn {
+    background: none;
+    color: var(--accent2);
+    border: 1px solid var(--accent2);
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    padding: 8px 16px;
+    cursor: pointer;
+    text-transform: uppercase;
+    align-self: flex-end;
+    transition: all 0.15s;
+  }
+
+  .delete-btn:hover { background: var(--accent2); color: #fff; }
+
+  /* CANVAS AREA */
+  .canvas-section {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .canvas-toolbar {
+    display: flex;
+    gap: 6px;
+    padding: 7px 12px;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    align-items: center;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    flex-shrink: 0;
+    -webkit-overflow-scrolling: touch;
+  }
+  .canvas-toolbar::-webkit-scrollbar { display: none; }
+
+  .tool-label {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+    margin-right: 4px;
+  }
+
+  .tool-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    padding: 5px 10px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.15s;
+  }
+
+  .tool-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .tool-btn.active { background: var(--accent); color: #000; border-color: var(--accent); }
+
+  .color-swatch {
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .color-swatch.active { border-color: white; transform: scale(1.2); }
+
+  .size-slider {
+    -webkit-appearance: none;
+    height: 3px;
+    background: var(--border);
+    outline: none;
+    width: 80px;
+  }
+
+  .size-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px; height: 14px;
+    border-radius: 50%;
+    background: var(--accent);
+    cursor: pointer;
+  }
+
+  .separator { width: 1px; height: 20px; background: var(--border); }
+
+  .canvas-wrap {
+    flex: 1;
+    overflow: hidden;
+    background: var(--canvas-bg);
+    position: relative;
+  }
+
+  canvas {
+    display: block;
+    touch-action: none;
+    cursor: crosshair;
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+
+  canvas.eraser-mode { cursor: cell; }
+
+  /* METRICS */
+  .metrics-section {
+    padding: 8px 16px;
+    border-top: 1px solid var(--border);
+    background: var(--surface2);
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 10px;
+    align-items: start;
+    flex-shrink: 0;
+  }
+
+  .metric-group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .metric-label {
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+  }
+
+  .metric-input {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-size: 14px;
+    font-weight: 500;
+    padding: 4px 8px;
+    outline: none;
+    width: 100%;
+    transition: border-color 0.15s;
+  }
+
+  .metric-input:focus { border-color: var(--accent); }
+  .metric-input.wide { width: 100%; }
+
+  .metric-unit {
+    font-size: 9px;
+    color: var(--muted);
+    margin-top: 1px;
+  }
+
+  /* DATABASE VIEW */
+  .db-controls {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface2);
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .search-input {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 15px;
+    padding: 7px 12px;
+    outline: none;
+    width: 220px;
+    transition: border-color 0.15s;
+  }
+
+  .search-input:focus { border-color: var(--accent); }
+  .search-input::placeholder { color: var(--muted); }
+
+  .filter-btn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    padding: 6px 12px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.15s;
+  }
+
+  .filter-btn:hover, .filter-btn.active {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .stat-chips {
+    margin-left: auto;
+    display: flex;
+    gap: 12px;
+  }
+
+  .stat-chip {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .stat-num {
+    font-family: 'Black Han Sans', sans-serif;
+    font-size: 22px;
+    color: #ffffff;
+    line-height: 1;
+  }
+
+  .stat-lbl {
+    font-size: 9px;
+    letter-spacing: 1px;
+    color: var(--muted);
+    text-transform: uppercase;
+    font-weight: 700;
+  }
+
+  .db-table-wrap { flex: 1; overflow: auto; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+
+  thead {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--surface);
+  }
+
+  th {
+    padding: 10px 16px;
+    text-align: left;
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 2px;
+    color: var(--muted);
+    text-transform: uppercase;
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+
+  th:hover { color: var(--accent); }
+
+  td {
+    padding: 10px 16px;
+    border-bottom: 1px solid rgba(42,42,42,0.5);
+    vertical-align: middle;
+    font-weight: 500;
+  }
+
+  tr:hover td { background: var(--surface2); }
+
+  .td-date {
+    font-family: 'DM Mono', monospace;
+    font-size: 12px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .td-name { font-size: 15px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
+
+  .td-score {
+    font-family: 'DM Mono', monospace;
+    font-size: 13px;
+    color: var(--text);
+  }
+
+  .td-rpe {
+    font-family: 'DM Mono', monospace;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
+  .rpe-low { color: #fff; }
+  .rpe-mid { color: #aaa; }
+  .rpe-high { color: #ff4747; }
+
+  .row-action {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-size: 11px;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-weight: 600;
+    letter-spacing: 1px;
+    padding: 3px 8px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.15s;
+  }
+
+  .row-action:hover { border-color: var(--accent); color: var(--accent); }
+
+  /* EMPTY STATE */
+  .empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    flex: 1;
+    gap: 12px;
+    color: var(--muted);
+    padding: 40px;
+    text-align: center;
+  }
+
+  .empty-icon {
+    font-size: 48px;
+    opacity: 0.3;
+  }
+
+  .empty-title {
+    font-family: 'Black Han Sans', sans-serif;
+    font-size: 24px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: var(--border);
+  }
+
+  .empty-sub { font-size: 14px; letter-spacing: 1px; }
+
+  /* THUMBNAIL */
+  .canvas-thumb {
+    width: 40px;
+    height: 30px;
+    object-fit: contain;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 1px;
+  }
+
+  /* FULLSCREEN PREVIEW MODAL */
+  #previewModal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: #000;
+    z-index: 300;
+    flex-direction: column;
+  }
+  #previewModal.visible { display: flex; }
+
+  #previewContent {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    width: 100%;
+  }
+
+  #previewHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    flex-shrink: 0;
+    gap: 12px;
+  }
+
+  #previewBackBtn {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    padding: 7px 16px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  #previewBackBtn:hover { border-color: #fff; color: #fff; }
+
+  #previewEditBtn {
+    background: var(--accent);
+    border: none;
+    color: #000;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 14px;
+    font-weight: 900;
+    letter-spacing: 1px;
+    padding: 7px 16px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.15s;
+    white-space: nowrap;
+  }
+  #previewEditBtn:hover { background: #ddd; }
+
+  #previewTitle {
+    font-family: 'Black Han Sans', sans-serif;
+    font-size: 22px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: #fff;
+    flex: 1;
+    text-align: center;
+  }
+
+  #previewMeta {
+    padding: 8px 20px;
+    font-family: 'DM Mono', monospace;
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 1px;
+    text-align: center;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  #previewImgWrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    padding: 20px;
+    background: #000;
+  }
+
+  #previewImg {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    display: block;
+  }
+
+  .mode-btn {
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: 2px;
+    padding: 6px 16px;
+    cursor: pointer;
+    text-transform: uppercase;
+    border: none;
+    transition: all 0.15s;
+  }
+
+  .draw-mode-btn { background: var(--border); color: var(--muted); }
+  .draw-mode-btn.active { background: #ffffff; color: #000; }
+
+  .edit-mode-btn { background: var(--border); color: var(--muted); }
+  .edit-mode-btn.active { background: var(--surface2); color: #fff; border: 1px solid #fff; }
+
+  /* Draw mode — dim and block everything except canvas area */
+  body.draw-mode .journal-top,
+  body.draw-mode .metrics-section,
+  body.draw-mode .sidebar {
+    opacity: 0.25;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  body.draw-mode header nav .nav-btn:not(#drawModeBtn) {
+    opacity: 0.25;
+    pointer-events: none;
+  }
+
+  body.draw-mode .canvas-toolbar .tool-btn,
+  body.draw-mode .canvas-toolbar .tool-label,
+  body.draw-mode .canvas-toolbar .color-swatch,
+  body.draw-mode .canvas-toolbar .size-slider,
+  body.draw-mode .canvas-toolbar .separator {
+    pointer-events: auto;
+    opacity: 1;
+  }
+
+  body.draw-mode #canvasWrap {
+    outline: 2px solid rgba(255,255,255,0.15);
+  }
+
+  /* FLOATING TOOL PICKER */
+  #floatingPicker {
+    position: fixed;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--surface);
+    border: 1px solid #ffffff;
+    padding: 8px 12px;
+    border-radius: 4px;
+    z-index: 500;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.6);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(6px);
+    transition: opacity 0.2s, transform 0.2s;
+  }
+  #floatingPicker.visible {
+    opacity: 1;
+    pointer-events: all;
+    transform: translateY(0);
+  }
+  .fp-tool {
+    background: none;
+    border: 1px solid var(--border);
+    color: var(--muted);
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    padding: 5px 10px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.15s;
+  }
+  .fp-tool.active, .fp-tool:hover { background: #ffffff; color: #000; border-color: #ffffff; }
+  .fp-colors { display: flex; gap: 5px; margin-left: 4px; }
+  .fp-swatch {
+    width: 20px; height: 20px; border-radius: 50%;
+    border: 2px solid transparent; cursor: pointer;
+    transition: transform 0.15s;
+  }
+  .fp-swatch:hover { transform: scale(1.3); border-color: white; }
+
+  /* INSTALL BANNER */
+  .install-banner {
+    display: none;
+    position: fixed;
+    bottom: 0; left: 0; right: 0;
+    background: var(--surface);
+    border-top: 2px solid var(--accent);
+    padding: 14px 20px;
+    z-index: 200;
+    align-items: center;
+    gap: 12px;
+  }
+  .install-banner.show { display: flex; }
+  .install-text { flex: 1; font-size: 14px; font-weight: 600; letter-spacing: 0.5px; }
+  .install-text span { color: var(--accent); }
+  .install-btn {
+    background: var(--accent);
+    color: #000;
+    border: none;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 13px;
+    font-weight: 900;
+    letter-spacing: 1px;
+    padding: 8px 16px;
+    cursor: pointer;
+    text-transform: uppercase;
+  }
+  .install-dismiss {
+    background: none;
+    border: none;
+    color: var(--muted);
+    font-size: 20px;
+    cursor: pointer;
+    padding: 0 4px;
+    line-height: 1;
+  }
+  .notif {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: var(--accent);
+    color: #000;
+    font-family: 'Barlow Condensed', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    padding: 10px 18px;
+    text-transform: uppercase;
+    opacity: 0;
+    transform: translateY(10px);
+    transition: all 0.3s;
+    pointer-events: none;
+    z-index: 999;
+  }
+
+  .notif.show { opacity: 1; transform: translateY(0); }
+</style>
+</head>
+<body>
+<div class="app-outer">
+
+<header>
+  <div class="logo">Training<span> Journal</span></div>
+  <div class="header-date" id="headerDate"></div>
+  <nav>
+    <button class="nav-btn active" onclick="switchView('journal')">Journal</button>
+    <button class="nav-btn" onclick="switchView('database')">Database</button>
+    <button class="nav-btn" onclick="exportBackup()" title="Export full backup as JSON">⬇ JSON</button>
+    <button class="nav-btn" onclick="exportExcel()" title="Export workouts to Excel/CSV">⬇ Excel</button>
+    <label class="nav-btn" style="cursor:pointer;" title="Restore workouts from a backup file">⬆ Restore<input type="file" accept=".json" onchange="importBackup(event)" style="display:none;"></label>
+    <button class="nav-btn" onclick="syncAllToNotion()" title="Sync all unsynced workouts to Notion" style="color:#fff;">Notion</button>
+    <button class="nav-btn" id="syncStatusBtn" onclick="syncFromCloud()" title="Sync with cloud" style="cursor:pointer;">⚡ Synced</button>
+  </nav>
+</header>
+
+<div class="app">
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <span class="sidebar-title">Workouts</span>
+      <button class="new-btn" onclick="newWorkout()">+ New</button>
+    </div>
+    <div class="workout-list" id="workoutList"></div>
+  </div>
+
+  <!-- JOURNAL VIEW -->
+  <div class="view active" id="view-journal">
+    <div id="journalContent" style="display:flex;flex-direction:column;flex:1;overflow:hidden;">
+      <div class="journal-top">
+        <div class="field-group">
+          <span class="field-label">Date</span>
+          <input class="field-input" type="date" id="wDate" style="width:150px;">
+        </div>
+        <div class="field-group">
+          <span class="field-label">Workout Name</span>
+          <input class="field-input" type="text" id="wName" placeholder="e.g. Fran, Helen..." style="width:200px;">
+        </div>
+        <div class="field-group">
+          <span class="field-label">Type</span>
+          <select class="field-input" id="wType" style="width:130px;">
+            <option value="amrap">AMRAP</option>
+            <option value="emom">EMOM</option>
+            <option value="fortime">For Time</option>
+            <option value="strength">Strength</option>
+            <option value="cardio">Cardio</option>
+            <option value="custom">Custom</option>
+          </select>
+        </div>
+        <button class="save-btn" onclick="saveWorkout()">Save Workout</button>
+        <button class="save-btn" onclick="sendCurrentToNotion()" style="background:#fff;color:#000;border:1px solid #333;" title="Send this workout to Notion">Notion</button>
+        <button class="delete-btn" id="deleteBtn" onclick="deleteWorkout()" style="display:none;">Delete</button>
+      </div>
+
+      <div class="canvas-section">
+        <div class="canvas-toolbar">
+          <button class="mode-btn draw-mode-btn active" id="drawModeBtn" onclick="setMode('draw')" title="Draw mode — only canvas is active">✏ Draw</button>
+          <button class="mode-btn edit-mode-btn" id="editModeBtn" onclick="setMode('edit')" title="Edit mode — fill in fields">⚙ Edit</button>
+          <div class="separator"></div>
+          <span class="tool-label">Tool</span>
+          <button class="tool-btn active" id="penBtn" onclick="setTool('pen')">Pen</button>
+          <button class="tool-btn" id="eraserBtn" onclick="setTool('eraser')">Eraser</button>
+          <button class="tool-btn" onclick="undo()">↩ Undo</button>
+          <button class="tool-btn" onclick="redo()">↪ Redo</button>
+          <button class="tool-btn" onclick="clearCanvas()">Clear</button>
+          <div class="separator"></div>
+          <span class="tool-label">Color</span>
+          <div class="color-swatch active" style="background:#ffffff;" onclick="setColor('#ffffff')" data-color="#ffffff"></div>
+          <div class="color-swatch" style="background:#ff4747;" onclick="setColor('#ff4747')" data-color="#ff4747"></div>
+          <div class="separator"></div>
+          <span class="tool-label">Size</span>
+          <input class="size-slider" type="range" id="sizeSlider" min="1" max="20" value="2" oninput="setBrushSize(this.value)">
+        </div>
+
+        <!-- Floating tool picker — appears on Pencil double-tap -->
+        <div id="floatingPicker">
+          <button class="fp-tool active" data-tool="pen" onclick="setTool('pen')">✏ Pen</button>
+          <button class="fp-tool" data-tool="eraser" onclick="setTool('eraser')">⬜ Erase</button>
+          <div class="fp-colors">
+            <div class="fp-swatch" style="background:#ffffff;" onclick="setColor('#ffffff')"></div>
+            <div class="fp-swatch" style="background:#ff4747;" onclick="setColor('#ff4747')"></div>
+          </div>
+        </div>
+
+        <div class="canvas-wrap" id="canvasWrap">
+          <canvas id="drawCanvas"></canvas>
+        </div>
+      </div>
+
+      <div class="metrics-section">
+        <div class="metric-group">
+          <span class="metric-label">Time</span>
+          <input class="metric-input" type="text" id="mTime" placeholder="4:38">
+          <span class="metric-unit">mm:ss</span>
+        </div>
+        <div class="metric-group">
+          <span class="metric-label">RPE (1-10)</span>
+          <input class="metric-input" type="number" id="mRPE" placeholder="8" min="1" max="10">
+          <span class="metric-unit">effort level</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DATABASE VIEW -->
+  <div class="view" id="view-database">
+    <div class="db-controls">
+      <input class="search-input" type="text" id="searchInput" placeholder="Search workouts..." oninput="renderTable()">
+      <button class="filter-btn active" onclick="setFilter('all', this)">All</button>
+      <button class="filter-btn" onclick="setFilter('amrap', this)">AMRAP</button>
+      <button class="filter-btn" onclick="setFilter('emom', this)">EMOM</button>
+      <button class="filter-btn" onclick="setFilter('fortime', this)">For Time</button>
+      <button class="filter-btn" onclick="setFilter('strength', this)">Strength</button>
+      <button class="filter-btn" onclick="setFilter('cardio', this)">Cardio</button>
+      <div class="stat-chips">
+        <div class="stat-chip"><span class="stat-num" id="statTotal">0</span><span class="stat-lbl">Total</span></div>
+        <div class="stat-chip"><span class="stat-num" id="statWeek">0</span><span class="stat-lbl">This Week</span></div>
+        <div class="stat-chip"><span class="stat-num" id="statMonth">0</span><span class="stat-lbl">This Month</span></div>
+      </div>
+    </div>
+    <div class="db-table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th onclick="sortBy('date')">Date ↕</th>
+            <th>Preview</th>
+            <th onclick="sortBy('name')">Workout ↕</th>
+            <th>Type</th>
+            <th onclick="sortBy('score')">Score ↕</th>
+            <th onclick="sortBy('time')">Time ↕</th>
+            <th>Weight</th>
+            <th onclick="sortBy('rpe')">RPE ↕</th>
+            <th>Notes</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+      <div class="empty-state" id="emptyState" style="display:none;">
+        <div class="empty-icon">🏋️</div>
+        <div class="empty-title">No Workouts Yet</div>
+        <div class="empty-sub">Create your first WOD in the Journal tab</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Full Screen Preview Modal -->
+<div id="previewModal" onclick="closePreview()">
+  <div id="previewContent" onclick="event.stopPropagation()">
+    <div id="previewHeader">
+      <button id="previewBackBtn" onclick="closePreview()">← Back to Database</button>
+      <div id="previewTitle"></div>
+      <button id="previewEditBtn" onclick="openFromDB(currentPreviewId())">Edit Workout</button>
+    </div>
+    <div id="previewMeta"></div>
+    <div id="previewImgWrap">
+      <img id="previewImg" alt="Workout sketch">
+    </div>
+  </div>
+</div>
+
+<!-- iOS Install Banner -->
+<div class="install-banner" id="installBanner">
+  <div class="install-text">📲 Add <span>WOD Journal</span> to your Home Screen for the full app experience</div>
+  <button class="install-btn" onclick="document.getElementById('installBanner').classList.remove('show')">Got it</button>
+  <button class="install-dismiss" onclick="dismissInstall()">✕</button>
+</div>
+
+<div class="notif" id="notif"></div>
+
+<script>
+// ── SUPABASE CONFIG ────────────────────────────────────────────────────────
+const SUPA_URL = 'https://crwbywlzeocfxffqwggg.supabase.co';
+const SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImNyd2J5d2x6ZW9jZnhmZnF3Z2dnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzI4MTg5MjIsImV4cCI6MjA4ODM5NDkyMn0.jTL-o7sSWZ49s41Tm1hqMRyTVeIR4YDymVtG0Z4dx9U';
+const SUPA_HEADERS = { 'Content-Type': 'application/json', 'apikey': SUPA_KEY, 'Authorization': 'Bearer ' + SUPA_KEY };
+
+async function supaFetch(path, options = {}) {
+  try {
+    const res = await fetch(SUPA_URL + '/rest/v1/' + path, {
+      ...options,
+      headers: { ...SUPA_HEADERS, ...(options.headers || {}) }
+    });
+    if (!res.ok) { const err = await res.text(); throw new Error(err); }
+    const text = await res.text();
+    return text ? JSON.parse(text) : [];
+  } catch (e) {
+    console.warn('Supabase error:', e);
+    return null;
+  }
+}
+
+// ── STATE ──────────────────────────────────────────────────────────────────
+let workouts = JSON.parse(localStorage.getItem('wod_workouts') || '[]');
+let currentId = null;
+let currentFilter = 'all';
+let sortCol = 'date';
+let sortDir = -1;
+let syncing = false;
+
+// ── DATE ───────────────────────────────────────────────────────────────────
+const now = new Date();
+document.getElementById('headerDate').textContent =
+  now.toLocaleDateString('en-US', { weekday:'long', year:'numeric', month:'long', day:'numeric' }).toUpperCase();
+
+// ── VIEW SWITCHING ─────────────────────────────────────────────────────────
+function switchView(v) {
+  document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById('view-' + v).classList.add('active');
+  event.target.classList.add('active');
+  if (v === 'database') { renderTable(); updateStats(); }
+  if (v === 'journal') { resizeCanvas(); }
+}
+
+// ── NOTIFICATIONS ──────────────────────────────────────────────────────────
+function showNotif(msg) {
+  const n = document.getElementById('notif');
+  n.textContent = msg;
+  n.classList.add('show');
+  setTimeout(() => n.classList.remove('show'), 2000);
+}
+
+// ── CANVAS ─────────────────────────────────────────────────────────────────
+const canvas = document.getElementById('drawCanvas');
+const ctx = canvas.getContext('2d'); // no desynchronized — causes coord bugs on Safari
+
+// State
+let drawing = false;
+let tool = 'pen';
+let brushColor = '#ffffff';
+let brushSize = 2;
+let activePencilId = null;
+let prevPoint = null;
+
+// Undo history
+let undoStack = [];
+let redoStack = [];
+const MAX_UNDO = 20;
+
+// Double-tap detection
+let lastTapTime = 0;
+let lastTapX = 0, lastTapY = 0;
+let twoFingerTapTimer = null;
+
+// ── CANVAS RESIZE ────────────────────────────────────────────────────────────
+function resizeCanvas() {
+  const wrap = document.getElementById('canvasWrap');
+  const dpr = window.devicePixelRatio || 1;
+  const w = wrap.clientWidth;
+  const h = wrap.clientHeight;
+  if (!w || !h) return;
+
+  // Preserve drawing
+  const tmp = document.createElement('canvas');
+  tmp.width = canvas.width;
+  tmp.height = canvas.height;
+  tmp.getContext('2d').drawImage(canvas, 0, 0);
+
+  // Size canvas in real pixels (DPR-scaled)
+  canvas.width = Math.round(w * dpr);
+  canvas.height = Math.round(h * dpr);
+  // CSS size stays at logical pixels
+  canvas.style.width = w + 'px';
+  canvas.style.height = h + 'px';
+
+  // Scale context so all drawing uses logical coords
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, w, h);
+  if (tmp.width > 0 && tmp.height > 0) {
+    ctx.drawImage(tmp, 0, 0, w, h);
+  }
+}
+
+window.addEventListener('resize', () => { clearTimeout(window._resizeTimer); window._resizeTimer = setTimeout(resizeCanvas, 100); });
+setTimeout(resizeCanvas, 50);
+
+// ── UNDO / REDO ──────────────────────────────────────────────────────────────
+// Use ImageData instead of toDataURL — orders of magnitude faster on iPad
+function snapshotUndo() {
+  try {
+    const snap = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    undoStack.push(snap);
+    if (undoStack.length > MAX_UNDO) undoStack.shift();
+    redoStack = [];
+  } catch(e) {}
+}
+
+function undo() {
+  if (!undoStack.length) return;
+  try {
+    const snap = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    redoStack.push(snap);
+    ctx.putImageData(undoStack.pop(), 0, 0);
+  } catch(e) {}
+  showNotif('Undo');
+}
+
+function redo() {
+  if (!redoStack.length) return;
+  try {
+    const snap = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    undoStack.push(snap);
+    ctx.putImageData(redoStack.pop(), 0, 0);
+  } catch(e) {}
+  showNotif('Redo');
+}
+
+function restoreSnapshot(dataURL) {
+  const img = new Image();
+  img.onload = () => {
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+    ctx.drawImage(img, 0, 0, canvas.clientWidth, canvas.clientHeight);
+  };
+  img.src = dataURL;
+}
+
+// ── DRAW SEGMENT (incremental, point-to-point) ───────────────────────────────
+function drawSegment(from, to) {
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+
+  if (tool === 'eraser') {
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.lineWidth = brushSize * 3;
+    ctx.strokeStyle = 'rgba(0,0,0,1)';
+  } else {
+    ctx.globalCompositeOperation = 'source-over';
+    const raw = (from.pressure + to.pressure) / 2;
+    const p = raw > 0.01 ? Math.sqrt(raw) : 0.4;
+    const alt = (from.altitude + to.altitude) / 2;
+    const tilt = alt < Math.PI / 2 ? Math.cos(alt) : 0;
+    ctx.lineWidth = Math.max(0.5, brushSize * 0.4 + p * brushSize * 1.2 + tilt * brushSize * 2);
+    ctx.strokeStyle = brushColor;
+    ctx.fillStyle = brushColor;
+    ctx.globalAlpha = 1;
+  }
+
+  ctx.beginPath();
+  ctx.moveTo(from.x, from.y);
+  if (from.x === to.x && from.y === to.y) {
+    // Single point — draw a dot
+    ctx.arc(from.x, from.y, ctx.lineWidth / 2, 0, Math.PI * 2);
+    ctx.fill();
+  } else {
+    const midX = (from.x + to.x) / 2;
+    const midY = (from.y + to.y) / 2;
+    ctx.quadraticCurveTo(from.x, from.y, midX, midY);
+    ctx.stroke();
+  }
+  ctx.globalAlpha = 1;
+}
+
+// ── DRAW / EDIT MODE ─────────────────────────────────────────────────────────
+let appMode = 'draw';
+
+function setMode(mode) {
+  appMode = mode;
+  document.body.classList.toggle('draw-mode', mode === 'draw');
+  document.getElementById('drawModeBtn').classList.toggle('active', mode === 'draw');
+  document.getElementById('editModeBtn').classList.toggle('active', mode === 'edit');
+  canvas.style.pointerEvents = mode === 'draw' ? 'auto' : 'none';
+  canvasWrap.style.pointerEvents = mode === 'draw' ? 'auto' : 'none';
+}
+
+// ── POINTER EVENTS ───────────────────────────────────────────────────────────
+const canvasWrap = document.getElementById('canvasWrap');
+canvasWrap.style.touchAction = 'none';
+canvasWrap.style.overflow = 'hidden';
+canvas.style.touchAction = 'none';
+
+let canvasRect = null;
+window.addEventListener('resize', () => { canvasRect = null; });
+
+canvas.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  if (appMode !== 'draw') return;
+
+  // Finger tap = snap back to pen
+  if (e.pointerType === 'touch') {
+    if (activePencilId !== null) return; // block touch while pencil active
+    if (tool === 'eraser') { setTool('pen'); showNotif('Pen ✏'); }
+    return;
+  }
+
+  if (e.pointerType === 'pen') {
+    // Check double-tap FIRST — but only block if it actually IS a double-tap
+    const now = Date.now();
+    const dx = Math.abs(e.clientX - lastTapX);
+    const dy = Math.abs(e.clientY - lastTapY);
+    const isDoubleTap = (now - lastTapTime < 280 && dx < 25 && dy < 25);
+    lastTapTime = now;
+    lastTapX = e.clientX;
+    lastTapY = e.clientY;
+
+    if (isDoubleTap) {
+      setTool('eraser');
+      showFloatingPicker(e.clientX, e.clientY);
+      return; // don't draw on double-tap
+    }
+
+    activePencilId = e.pointerId;
+  }
+
+  // Start drawing immediately — no delays
+  try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
+
+  canvasRect = canvas.getBoundingClientRect();
+  drawing = true;
+  prevPoint = {
+    x: e.clientX - canvasRect.left,
+    y: e.clientY - canvasRect.top,
+    pressure: e.pressure > 0 ? e.pressure : 0.4,
+    altitude: e.altitudeAngle ?? Math.PI / 2
+  };
+
+  // Paint first dot instantly
+  drawSegment(prevPoint, prevPoint);
+}, { passive: false });
+
+canvas.addEventListener('pointermove', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  if (!drawing || !prevPoint || appMode !== 'draw') return;
+  if (activePencilId !== null && e.pointerId !== activePencilId) return;
+
+  const rect = canvasRect; // use rect captured at stroke start — consistent coords
+  const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+  for (const ev of events) {
+    const curr = {
+      x: ev.clientX - rect.left,
+      y: ev.clientY - rect.top,
+      pressure: ev.pressure > 0 ? ev.pressure : 0.4,
+      altitude: ev.altitudeAngle ?? Math.PI / 2
+    };
+    drawSegment(prevPoint, curr);
+    prevPoint = curr;
+  }
+}, { passive: false });
+
+canvas.addEventListener('pointerup', (e) => {
+  if (drawing) snapshotUndo(); // snapshot after stroke completes, not before
+  if (e.pointerType === 'pen') activePencilId = null;
+  drawing = false;
+  prevPoint = null;
+  try { canvas.releasePointerCapture(e.pointerId); } catch (_) {}
+});
+
+canvas.addEventListener('pointercancel', (e) => {
+  if (e.pointerType === 'pen') activePencilId = null;
+  drawing = false;
+  prevPoint = null;
+});
+
+canvas.addEventListener('pointerleave', (e) => {
+  if (e.pointerType === 'pen') {
+    activePencilId = null;
+    drawing = false;
+    prevPoint = null;
+  }
+});
+
+// Two-finger tap = undo
+canvas.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 2)
+    twoFingerTapTimer = setTimeout(() => { twoFingerTapTimer = null; }, 400);
+}, { passive: true });
+
+canvas.addEventListener('touchend', (e) => {
+  if (twoFingerTapTimer && e.touches.length === 0) {
+    clearTimeout(twoFingerTapTimer);
+    twoFingerTapTimer = null;
+    undo();
+  }
+}, { passive: true });
+
+// Keyboard shortcuts
+document.addEventListener('keydown', (e) => {
+  if ((e.metaKey || e.ctrlKey) && e.key === 'z') { e.shiftKey ? redo() : undo(); }
+  if ((e.metaKey || e.ctrlKey) && e.key === 'y') redo();
+});
+
+// Start in draw mode
+setMode('draw');
+
+// ── FLOATING TOOL PICKER (appears on double-tap) ────────────────────────────
+function showFloatingPicker(x, y) {
+  let picker = document.getElementById('floatingPicker');
+  if (!picker) return;
+  picker.style.left = Math.min(x, window.innerWidth - 200) + 'px';
+  picker.style.top = Math.max(y - 60, 10) + 'px';
+  picker.classList.add('visible');
+  clearTimeout(picker._hideTimer);
+  picker._hideTimer = setTimeout(() => picker.classList.remove('visible'), 3000);
+}
+
+function setTool(t) {
+  tool = t;
+  canvas.className = t === 'eraser' ? 'eraser-mode' : '';
+  document.getElementById('penBtn').classList.toggle('active', t === 'pen');
+  document.getElementById('eraserBtn').classList.toggle('active', t === 'eraser');
+  // Update floating picker too
+  document.querySelectorAll('.fp-tool').forEach(b => b.classList.toggle('active', b.dataset.tool === t));
+}
+
+function setColor(c) {
+  brushColor = c;
+  document.querySelectorAll('.color-swatch').forEach(s => s.classList.toggle('active', s.dataset.color === c));
+  setTool('pen');
+  document.getElementById('floatingPicker')?.classList.remove('visible');
+}
+
+function setBrushSize(v) { brushSize = parseInt(v); }
+
+function clearCanvas() {
+  snapshotUndo();
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, canvas.clientWidth, canvas.clientHeight);
+}
+
+function getCanvasDataURL() {
+  return canvas.toDataURL('image/png');
+}
+
+function loadCanvasData(dataURL) {
+  undoStack = []; redoStack = [];
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  if (!dataURL) return;
+  const img = new Image();
+  img.onload = () => {
+    resizeCanvas();
+    setTimeout(() => { ctx.drawImage(img, 0, 0); undoStack = []; }, 50);
+  };
+  img.src = dataURL;
+}
+
+// ── WORKOUT CRUD ───────────────────────────────────────────────────────────
+function todayStr() {
+  return new Date().toISOString().split('T')[0];
+}
+
+function setSyncStatus(state) {
+  const btn = document.getElementById('syncStatusBtn');
+  if (!btn) return;
+  const states = {
+    idle:    { text: '⚡ Synced',    color: '#4ade80' },
+    syncing: { text: '↻ Syncing…',  color: 'var(--accent)' },
+    offline: { text: '⚠ Offline',   color: 'var(--muted)' },
+    error:   { text: '✕ Sync Error', color: '#ff4747' }
+  };
+  const s = states[state] || states.idle;
+  btn.textContent = s.text;
+  btn.style.color = s.color;
+}
+
+async function syncFromCloud() {
+  setSyncStatus('syncing');
+  const data = await supaFetch('workouts?order=saved.desc');
+  if (data === null) { setSyncStatus('offline'); return; }
+  if (data.length > 0) {
+    // Merge cloud with local — cloud wins on conflict
+    const localMap = {};
+    workouts.forEach(w => localMap[w.id] = w);
+    data.forEach(w => localMap[w.id] = w);
+    workouts = Object.values(localMap).sort((a,b) => (b.saved||0)-(a.saved||0));
+    localStorage.setItem('wod_workouts', JSON.stringify(workouts));
+  }
+  setSyncStatus('idle');
+  renderSidebar();
+  renderTable();
+  updateStats();
+}
+
+function newWorkout() {
+  currentId = 'wod_' + Date.now();
+  document.getElementById('wDate').value = todayStr();
+  document.getElementById('wName').value = '';
+  document.getElementById('wType').value = 'fortime';
+  document.getElementById('mTime').value = '';
+  document.getElementById('mRPE').value = '';
+  document.getElementById('deleteBtn').style.display = 'none';
+  clearCanvas();
+  renderSidebar();
+}
+
+async function saveWorkout() {
+  const wod = {
+    id: currentId || ('wod_' + Date.now()),
+    date: document.getElementById('wDate').value || todayStr(),
+    name: document.getElementById('wName').value || 'Untitled WOD',
+    type: document.getElementById('wType').value,
+    time: document.getElementById('mTime').value,
+    rpe: document.getElementById('mRPE').value,
+    canvas: getCanvasDataURL(),
+    saved: Date.now(),
+    device: navigator.userAgent.includes('iPad') ? 'iPad' : navigator.userAgent.includes('iPhone') ? 'iPhone' : 'Desktop'
+  };
+  currentId = wod.id;
+
+  // Save locally first (instant)
+  const idx = workouts.findIndex(w => w.id === wod.id);
+  if (idx >= 0) workouts[idx] = wod;
+  else workouts.unshift(wod);
+  localStorage.setItem('wod_workouts', JSON.stringify(workouts));
+  document.getElementById('deleteBtn').style.display = '';
+  renderSidebar();
+  showNotif('Saving…');
+
+  // Sync to Supabase
+  setSyncStatus('syncing');
+  const result = await supaFetch('workouts', {
+    method: 'POST',
+    headers: { 'Prefer': 'resolution=merge-duplicates' },
+    body: JSON.stringify(wod)
+  });
+  if (result === null) {
+    setSyncStatus('offline');
+    showNotif('Saved locally (offline)');
+  } else {
+    setSyncStatus('idle');
+    showNotif('Saved & Synced ✓');
+  }
+
+  // Auto-sync to Notion in background
+  const notionResult = await notionRequest('pages', 'POST', workoutToNotionPage(wod));
+  if (notionResult && notionResult.id) {
+    wod.notionId = notionResult.id;
+    const i = workouts.findIndex(w => w.id === wod.id);
+    if (i >= 0) workouts[i] = wod;
+    localStorage.setItem('wod_workouts', JSON.stringify(workouts));
+    renderSidebar();
+    showNotif('Saved, Synced & Sent to Notion ✓');
+  }
+}
+
+function loadWorkout(id) {
+  const w = workouts.find(x => x.id === id);
+  if (!w) return;
+  currentId = w.id;
+  document.getElementById('wDate').value = w.date;
+  document.getElementById('wName').value = w.name;
+  document.getElementById('wType').value = w.type;
+  document.getElementById('mTime').value = w.time || '';
+  document.getElementById('mRPE').value = w.rpe || '';
+  document.getElementById('deleteBtn').style.display = '';
+  loadCanvasData(w.canvas);
+  renderSidebar();
+}
+
+async function deleteWorkout() {
+  if (!currentId) return;
+  if (!confirm('Delete this workout?')) return;
+  const id = currentId;
+  workouts = workouts.filter(w => w.id !== id);
+  localStorage.setItem('wod_workouts', JSON.stringify(workouts));
+  currentId = null;
+  newWorkout();
+  setSyncStatus('syncing');
+  const result = await supaFetch('workouts?id=eq.' + id, { method: 'DELETE' });
+  setSyncStatus(result === null ? 'offline' : 'idle');
+  showNotif('Workout Deleted');
+}
+
+// ── SIDEBAR ────────────────────────────────────────────────────────────────
+function typeTagClass(t) {
+  return { amrap:'tag-amrap', emom:'tag-emom', fortime:'tag-fortime', strength:'tag-strength', cardio:'tag-cardio' }[t] || 'tag-custom';
+}
+
+function renderSidebar() {
+  const list = document.getElementById('workoutList');
+  if (!workouts.length) {
+    list.innerHTML = '<div style="padding:20px;text-align:center;color:var(--muted);font-size:13px;letter-spacing:1px;">No workouts yet</div>';
+    return;
+  }
+  const sorted = [...workouts].sort((a,b) => b.date.localeCompare(a.date));
+  list.innerHTML = sorted.map(w => `
+    <div class="workout-item ${w.id === currentId ? 'selected' : ''}" onclick="loadWorkout('${w.id}')">
+      <div class="wi-date">${w.date} ${w.notionId ? '<span style="color:#fff;font-size:9px;opacity:0.5;margin-left:4px;">N</span>' : ''}</div>
+      <div class="wi-name">${w.name}</div>
+      <div class="wi-tags">
+        <span class="tag ${typeTagClass(w.type)}">${w.type}</span>
+        ${w.score ? `<span class="tag tag-custom">${w.score}</span>` : ''}
+      </div>
+    </div>
+  `).join('');
+}
+
+// ── DATABASE ───────────────────────────────────────────────────────────────
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  renderTable();
+}
+
+function sortBy(col) {
+  if (sortCol === col) sortDir *= -1;
+  else { sortCol = col; sortDir = -1; }
+  renderTable();
+}
+
+function filteredWorkouts() {
+  let list = [...workouts];
+  const q = document.getElementById('searchInput').value.toLowerCase();
+  if (q) list = list.filter(w => w.name.toLowerCase().includes(q) || (w.notes||'').toLowerCase().includes(q));
+  if (currentFilter !== 'all') list = list.filter(w => w.type === currentFilter);
+  list.sort((a,b) => {
+    let av = a[sortCol] || '', bv = b[sortCol] || '';
+    if (sortCol === 'rpe') { av = parseFloat(av)||0; bv = parseFloat(bv)||0; }
+    return av < bv ? -sortDir : av > bv ? sortDir : 0;
+  });
+  return list;
+}
+
+function rpeClass(v) {
+  const n = parseFloat(v);
+  if (n <= 5) return 'rpe-low';
+  if (n <= 7) return 'rpe-mid';
+  return 'rpe-high';
+}
+
+function renderTable() {
+  const list = filteredWorkouts();
+  const tbody = document.getElementById('tableBody');
+  const empty = document.getElementById('emptyState');
+  if (!list.length) {
+    tbody.innerHTML = '';
+    empty.style.display = 'flex';
+    return;
+  }
+  empty.style.display = 'none';
+  tbody.innerHTML = list.map(w => `
+    <tr>
+      <td class="td-date">${w.date}</td>
+      <td>${w.canvas ? `<img class="canvas-thumb" src="${w.canvas}" alt="sketch" onclick="previewCanvas('${w.id}')" style="cursor:pointer;" title="Click to preview full screen">` : '<span style="color:var(--muted);font-size:11px;">No sketch</span>'}</td>
+      <td class="td-name">${w.name}</td>
+      <td><span class="tag ${typeTagClass(w.type)}">${w.type}</span></td>
+      <td class="td-score">${w.score || '—'}</td>
+      <td class="td-score">${w.time || '—'}</td>
+      <td class="td-score">${w.weight ? w.weight + ' lb' : '—'}</td>
+      <td class="td-rpe ${rpeClass(w.rpe)}">${w.rpe || '—'}</td>
+      <td style="font-size:13px;color:var(--muted);max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${w.notes || ''}</td>
+      <td style="display:flex;gap:4px;">
+        <button class="row-action" onclick="previewCanvas('${w.id}')">Preview</button>
+        <button class="row-action" onclick="openFromDB('${w.id}')">Edit</button>
+      </td>
+    </tr>
+  `).join('');
+}
+
+let _previewId = null;
+function currentPreviewId() { return _previewId; }
+
+function previewCanvas(id) {
+  const w = workouts.find(x => x.id === id);
+  if (!w || !w.canvas) return;
+  _previewId = id;
+
+  const modal = document.getElementById('previewModal');
+  const img = document.getElementById('previewImg');
+  const title = document.getElementById('previewTitle');
+  const meta = document.getElementById('previewMeta');
+
+  img.src = w.canvas;
+  title.textContent = w.name;
+  meta.textContent = [
+    w.date,
+    w.type?.toUpperCase(),
+    w.score ? 'Score: ' + w.score : '',
+    w.time ? 'Time: ' + w.time : '',
+    w.weight ? w.weight + ' lb' : '',
+    w.rpe ? 'RPE ' + w.rpe : '',
+    w.notes
+  ].filter(Boolean).join('  ·  ');
+
+  modal.classList.add('visible');
+}
+
+function closePreview() {
+  document.getElementById('previewModal').classList.remove('visible');
+}
+
+function openFromDB(id) {
+  closePreview();
+  loadWorkout(id);
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.nav-btn')[0].classList.add('active');
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById('view-journal').classList.add('active');
+  setTimeout(resizeCanvas, 100);
+}
+
+function updateStats() {
+  const total = workouts.length;
+  const weekAgo = new Date(); weekAgo.setDate(weekAgo.getDate() - 7);
+  const monthAgo = new Date(); monthAgo.setDate(monthAgo.getDate() - 30);
+  const week = workouts.filter(w => new Date(w.date) >= weekAgo).length;
+  const month = workouts.filter(w => new Date(w.date) >= monthAgo).length;
+  document.getElementById('statTotal').textContent = total;
+  document.getElementById('statWeek').textContent = week;
+  document.getElementById('statMonth').textContent = month;
+}
+
+// ── BACKUP / RESTORE ───────────────────────────────────────────────────────
+function exportBackup() {
+  const data = JSON.stringify(workouts, null, 2);
+  const blob = new Blob([data], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const date = new Date().toISOString().split('T')[0];
+  a.href = url;
+  a.download = `training-journal-backup-${date}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showNotif('JSON Backup Downloaded ✓');
+}
+
+function exportExcel() {
+  const date = new Date().toISOString().split('T')[0];
+  const cols = ['Date', 'Workout', 'Type', 'Score', 'Time', 'Weight (lb)', 'RPE', 'Notes', 'Device', 'Saved'];
+  const esc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const rows = [...workouts]
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .map(w => [
+      w.date, w.name, w.type, w.score, w.time, w.weight, w.rpe, w.notes, w.device || '',
+      w.saved ? new Date(w.saved).toLocaleString() : ''
+    ].map(esc).join(','));
+  const csv = [cols.map(esc).join(','), ...rows].join('\r\n');
+  // BOM prefix so Excel opens UTF-8 correctly
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `training-journal-${date}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showNotif('Excel Export Downloaded ✓');
+}
+
+// ── NOTION INTEGRATION ─────────────────────────────────────────────────────
+const NOTION_DB_ID = '1f1894d190268032839add8c0627562c';
+const NOTION_WORKER = 'CLOUDFLARE_WORKER_URL'; // ← paste your worker URL here after deploying
+
+async function notionRequest(endpoint, method, body) {
+  try {
+    if (NOTION_WORKER === 'CLOUDFLARE_WORKER_URL') {
+      console.warn('Notion worker URL not set');
+      return null;
+    }
+    const res = await fetch(NOTION_WORKER, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ endpoint, method, body })
+    });
+    if (!res.ok) throw new Error(await res.text());
+    return await res.json();
+  } catch (e) {
+    console.warn('Notion error:', e);
+    return null;
+  }
+}
+
+function workoutToNotionPage(w) {
+  return {
+    parent: { database_id: NOTION_DB_ID },
+    properties: {
+      'Name': {
+        title: [{ text: { content: w.name || 'Untitled WOD' } }]
+      },
+      'Date': {
+        date: { start: w.date || new Date().toISOString().split('T')[0] }
+      },
+      'Type': {
+        select: { name: (w.type || 'custom').charAt(0).toUpperCase() + (w.type || 'custom').slice(1) }
+      },
+      'Score': {
+        rich_text: [{ text: { content: w.score || '' } }]
+      },
+      'Time': {
+        rich_text: [{ text: { content: w.time || '' } }]
+      },
+      'Weight': {
+        rich_text: [{ text: { content: w.weight ? w.weight + ' lb' : '' } }]
+      },
+      'RPE': {
+        number: w.rpe ? parseFloat(w.rpe) : null
+      },
+      'Notes': {
+        rich_text: [{ text: { content: w.notes || '' } }]
+      },
+      'Device': {
+        rich_text: [{ text: { content: w.device || '' } }]
+      }
+    }
+  };
+}
+
+async function sendCurrentToNotion() {
+  const w = workouts.find(x => x.id === currentId);
+  if (!w) { showNotif('Save workout first'); return; }
+  showNotif('Sending to Notion…');
+  const result = await notionRequest('pages', 'POST', workoutToNotionPage(w));
+  if (result && result.id) {
+    // Store notion page ID on the workout so we know it's been sent
+    w.notionId = result.id;
+    localStorage.setItem('wod_workouts', JSON.stringify(workouts));
+    showNotif('Sent to Notion ✓');
+    renderSidebar();
+  } else {
+    showNotif('Notion sync failed ✗');
+  }
+}
+
+async function syncAllToNotion() {
+  const unsent = workouts.filter(w => !w.notionId);
+  if (!unsent.length) { showNotif('All synced to Notion ✓'); return; }
+  showNotif(`Syncing ${unsent.length} workouts…`);
+  let count = 0;
+  for (const w of unsent) {
+    const result = await notionRequest('pages', 'POST', workoutToNotionPage(w));
+    if (result && result.id) {
+      w.notionId = result.id;
+      count++;
+    }
+  }
+  localStorage.setItem('wod_workouts', JSON.stringify(workouts));
+  showNotif(`Synced ${count} workouts to Notion ✓`);
+  renderSidebar();
+}
+
+async function importBackup(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async (ev) => {
+    try {
+      const imported = JSON.parse(ev.target.result);
+      if (!Array.isArray(imported)) throw new Error('Invalid format');
+      const merged = [...workouts];
+      let added = 0;
+      imported.forEach(w => {
+        if (!merged.find(x => x.id === w.id)) { merged.push(w); added++; }
+      });
+      workouts = merged;
+      localStorage.setItem('wod_workouts', JSON.stringify(workouts));
+      renderSidebar();
+      showNotif(`Restored ${added} workout${added !== 1 ? 's' : ''} — syncing…`);
+      // Push all imported to Supabase
+      setSyncStatus('syncing');
+      const result = await supaFetch('workouts', {
+        method: 'POST',
+        headers: { 'Prefer': 'resolution=merge-duplicates' },
+        body: JSON.stringify(imported)
+      });
+      setSyncStatus(result === null ? 'offline' : 'idle');
+      showNotif(`Restored & Synced ${added} workout${added !== 1 ? 's' : ''} ✓`);
+    } catch {
+      showNotif('Invalid backup file ✗');
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+}
+
+// ── INIT ───────────────────────────────────────────────────────────────────
+document.getElementById('wDate').value = todayStr();
+newWorkout();
+renderSidebar();
+
+// Pull latest from cloud on startup
+syncFromCloud();
+
+// ── iOS INSTALL PROMPT ─────────────────────────────────────────────────────
+function dismissInstall() {
+  document.getElementById('installBanner').classList.remove('show');
+  localStorage.setItem('wod_install_dismissed', '1');
+}
+
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const isStandalone = window.navigator.standalone === true;
+const wasDismissed = localStorage.getItem('wod_install_dismissed');
+if (isIOS && !isStandalone && !wasDismissed) {
+  setTimeout(() => document.getElementById('installBanner').classList.add('show'), 2000);
+}
+
+// Android / Chrome install prompt
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  const banner = document.getElementById('installBanner');
+  banner.querySelector('.install-btn').textContent = 'Install App';
+  banner.querySelector('.install-btn').onclick = async () => {
+    banner.classList.remove('show');
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+  };
+  if (!localStorage.getItem('wod_install_dismissed')) {
+    setTimeout(() => banner.classList.add('show'), 2000);
+  }
+});
+if ('serviceWorker' in navigator) {
+  const swCode = `
+    const CACHE = 'wod-journal-v1';
+    const FONTS = [
+      'https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=DM+Mono:wght@400;500&family=Barlow+Condensed:wght@300;400;600;700;900&display=swap'
+    ];
+
+    self.addEventListener('install', e => {
+      e.waitUntil(
+        caches.open(CACHE).then(cache => cache.addAll(FONTS).catch(() => {}))
+      );
+      self.skipWaiting();
+    });
+
+    self.addEventListener('activate', e => {
+      e.waitUntil(caches.keys().then(keys =>
+        Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)))
+      ));
+      self.clients.claim();
+    });
+
+    self.addEventListener('fetch', e => {
+      e.respondWith(
+        caches.match(e.request).then(cached => {
+          if (cached) return cached;
+          return fetch(e.request).then(res => {
+            if (res && res.status === 200 && res.type === 'basic') {
+              const clone = res.clone();
+              caches.open(CACHE).then(c => c.put(e.request, clone));
+            }
+            return res;
+          }).catch(() => cached);
+        })
+      );
+    });
+  `;
+  const blob = new Blob([swCode], { type: 'application/javascript' });
+  const swURL = URL.createObjectURL(blob);
+  navigator.serviceWorker.register(swURL).catch(() => {});
+}
+</script>
+</body>
+</html>
