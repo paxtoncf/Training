@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<!-- Prevent 300ms tap delay on iOS -->
+<meta name="HandheldFriendly" content="true">
 <title>WOD Journal</title>
 
 <!-- PWA Meta Tags -->
@@ -39,12 +41,17 @@
   /* Re-enable selection only on actual input fields */
   input, textarea, select { -webkit-user-select: text; user-select: text; }
 
+  html {
+    touch-action: none;
+  }
+
   body {
     background: var(--bg);
     color: var(--text);
     font-family: 'Barlow Condensed', sans-serif;
     height: 100dvh;
     overflow: hidden;
+    touch-action: none;
     -webkit-touch-callout: none;
     -webkit-tap-highlight-color: transparent;
   }
@@ -1126,15 +1133,17 @@ function showNotif(msg) {
 
 // ── CANVAS ─────────────────────────────────────────────────────────────────
 const canvas = document.getElementById('drawCanvas');
-const ctx = canvas.getContext('2d'); // no desynchronized — causes coord bugs on Safari
+const ctx = canvas.getContext('2d');
 
 // State
-let drawing = false;
 let tool = 'pen';
 let brushColor = '#ffffff';
 let brushSize = 2;
 let activePencilId = null;
-let prevPoint = null;
+let drawing = false;
+
+// Current stroke points [ [x, y, pressure], ... ]
+let currentPoints = [];
 
 // Undo history
 let undoStack = [];
@@ -1154,40 +1163,30 @@ function resizeCanvas() {
   const h = wrap.clientHeight;
   if (!w || !h) return;
 
-  // Preserve drawing
   const tmp = document.createElement('canvas');
   tmp.width = canvas.width;
   tmp.height = canvas.height;
   tmp.getContext('2d').drawImage(canvas, 0, 0);
 
-  // Size canvas in real pixels (DPR-scaled)
   canvas.width = Math.round(w * dpr);
   canvas.height = Math.round(h * dpr);
-  // CSS size stays at logical pixels
   canvas.style.width = w + 'px';
   canvas.style.height = h + 'px';
-
-  // Scale context so all drawing uses logical coords
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, w, h);
-  if (tmp.width > 0 && tmp.height > 0) {
-    ctx.drawImage(tmp, 0, 0, w, h);
-  }
+  if (tmp.width > 0 && tmp.height > 0) ctx.drawImage(tmp, 0, 0, w, h);
 }
 
 window.addEventListener('resize', () => { clearTimeout(window._resizeTimer); window._resizeTimer = setTimeout(resizeCanvas, 100); });
-// Wait for full layout before sizing canvas
-window.addEventListener('load', () => setTimeout(resizeCanvas, 100));
+window.addEventListener('load', () => setTimeout(resizeCanvas, 200));
 setTimeout(resizeCanvas, 300);
 
 // ── UNDO / REDO ──────────────────────────────────────────────────────────────
-// Use ImageData instead of toDataURL — orders of magnitude faster on iPad
 function snapshotUndo() {
   try {
-    const snap = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    undoStack.push(snap);
+    undoStack.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
     if (undoStack.length > MAX_UNDO) undoStack.shift();
     redoStack = [];
   } catch(e) {}
@@ -1196,8 +1195,7 @@ function snapshotUndo() {
 function undo() {
   if (!undoStack.length) return;
   try {
-    const snap = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    redoStack.push(snap);
+    redoStack.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
     ctx.putImageData(undoStack.pop(), 0, 0);
   } catch(e) {}
   showNotif('Undo');
@@ -1206,8 +1204,7 @@ function undo() {
 function redo() {
   if (!redoStack.length) return;
   try {
-    const snap = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    undoStack.push(snap);
+    undoStack.push(ctx.getImageData(0, 0, canvas.width, canvas.height));
     ctx.putImageData(redoStack.pop(), 0, 0);
   } catch(e) {}
   showNotif('Redo');
@@ -1225,40 +1222,109 @@ function restoreSnapshot(dataURL) {
   img.src = dataURL;
 }
 
-// ── DRAW SEGMENT (incremental, point-to-point) ───────────────────────────────
-function drawSegment(from, to) {
-  ctx.lineJoin = 'round';
-  ctx.lineCap = 'round';
+// ── PERFECT FREEHAND STROKE RENDERING ────────────────────────────────────────
+// Inline implementation of the perfect-freehand algorithm
+// Based on https://github.com/steveruizok/perfect-freehand (MIT license)
+function getStrokePoints(points) {
+  if (points.length < 2) return points;
+  const pts = [];
+  let prev = points[0];
+  pts.push(prev);
+  for (let i = 1; i < points.length; i++) {
+    const curr = points[i];
+    const dist = Math.hypot(curr[0] - prev[0], curr[1] - prev[1]);
+    if (dist > 1) { pts.push(curr); prev = curr; }
+  }
+  return pts;
+}
 
-  if (tool === 'eraser') {
-    ctx.globalCompositeOperation = 'destination-out';
-    ctx.lineWidth = brushSize * 3;
-    ctx.strokeStyle = 'rgba(0,0,0,1)';
-  } else {
-    ctx.globalCompositeOperation = 'source-over';
-    const raw = (from.pressure + to.pressure) / 2;
-    const p = raw > 0.01 ? Math.sqrt(raw) : 0.4;
-    const alt = (from.altitude + to.altitude) / 2;
-    const tilt = alt < Math.PI / 2 ? Math.cos(alt) : 0;
-    ctx.lineWidth = Math.max(0.5, brushSize * 0.4 + p * brushSize * 1.2 + tilt * brushSize * 2);
-    ctx.strokeStyle = brushColor;
-    ctx.fillStyle = brushColor;
-    ctx.globalAlpha = 1;
+function getOutlinePoints(points, size) {
+  if (points.length < 2) {
+    // Single dot
+    const [x, y, p = 0.5] = points[0] || [0, 0, 0.5];
+    const r = Math.max(0.5, size * 0.5 * (0.4 + p * 0.6));
+    return [[x, y - r], [x + r, y], [x, y + r], [x - r, y]];
   }
 
-  ctx.beginPath();
-  ctx.moveTo(from.x, from.y);
-  if (from.x === to.x && from.y === to.y) {
-    // Single point — draw a dot
-    ctx.arc(from.x, from.y, ctx.lineWidth / 2, 0, Math.PI * 2);
-    ctx.fill();
-  } else {
-    const midX = (from.x + to.x) / 2;
-    const midY = (from.y + to.y) / 2;
-    ctx.quadraticCurveTo(from.x, from.y, midX, midY);
-    ctx.stroke();
+  const left = [], right = [];
+  const len = points.length;
+
+  for (let i = 0; i < len; i++) {
+    const [x, y, rawP = 0.5] = points[i];
+    const p = Math.pow(Math.max(0, rawP), 0.4); // flatten curve
+    const w = Math.max(0.5, size * (0.3 + p * 0.9));
+
+    // Direction vector
+    const prev = points[Math.max(0, i - 1)];
+    const next = points[Math.min(len - 1, i + 1)];
+    const dx = next[0] - prev[0];
+    const dy = next[1] - prev[1];
+    const len2 = Math.hypot(dx, dy) || 1;
+    const nx = -dy / len2; // normal
+    const ny = dx / len2;
+
+    left.push([x + nx * w, y + ny * w]);
+    right.push([x - nx * w, y - ny * w]);
   }
+
+  // Taper end
+  const endPt = points[len - 1];
+  return [...left, [endPt[0], endPt[1]], ...right.reverse()];
+}
+
+function renderStroke(points, color, size) {
+  if (!points.length) return;
+  const outline = getOutlinePoints(getStrokePoints(points), size);
+  if (!outline.length) return;
+
+  ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.moveTo(outline[0][0], outline[0][1]);
+  for (let i = 1; i < outline.length; i++) {
+    const prev = outline[i - 1];
+    const curr = outline[i];
+    ctx.quadraticCurveTo(prev[0], prev[1], (prev[0] + curr[0]) / 2, (prev[1] + curr[1]) / 2);
+  }
+  ctx.closePath();
+  ctx.fill();
+}
+
+function renderEraser(points, size) {
+  if (points.length < 2) return;
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.globalAlpha = 1;
+  ctx.lineWidth = size * 4;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.strokeStyle = 'rgba(0,0,0,1)';
+  ctx.beginPath();
+  ctx.moveTo(points[0][0], points[0][1]);
+  for (let i = 1; i < points.length; i++) ctx.lineTo(points[i][0], points[i][1]);
+  ctx.stroke();
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+// Redraw the current in-progress stroke over committed canvas
+let committedSnapshot = null;
+
+function beginStroke() {
+  committedSnapshot = ctx.getImageData(0, 0, canvas.width, canvas.height);
+}
+
+function updateStroke() {
+  if (!committedSnapshot || !currentPoints.length) return;
+  ctx.putImageData(committedSnapshot, 0, 0);
+  if (tool === 'eraser') {
+    renderEraser(currentPoints, brushSize);
+  } else {
+    renderStroke(currentPoints, brushColor, brushSize);
+  }
+}
+
+function commitStroke() {
+  committedSnapshot = null;
 }
 
 // ── DRAW / EDIT MODE ─────────────────────────────────────────────────────────
@@ -1279,92 +1345,76 @@ canvasWrap.style.touchAction = 'none';
 canvasWrap.style.overflow = 'hidden';
 canvas.style.touchAction = 'none';
 
-let canvasRect = null;
-window.addEventListener('resize', () => { canvasRect = null; });
+function getPoint(e) {
+  const rect = canvas.getBoundingClientRect();
+  const p = e.pressure > 0 ? e.pressure : 0.5;
+  return [e.clientX - rect.left, e.clientY - rect.top, p];
+}
 
 canvas.addEventListener('pointerdown', (e) => {
   e.preventDefault();
-  e.stopPropagation();
   if (appMode !== 'draw') return;
 
-  // Finger tap = snap back to pen
   if (e.pointerType === 'touch') {
-    if (activePencilId !== null) return; // block touch while pencil active
+    if (activePencilId !== null) return;
     if (tool === 'eraser') { setTool('pen'); showNotif('Pen ✏'); }
     return;
   }
 
   if (e.pointerType === 'pen') {
-    // Check double-tap FIRST — but only block if it actually IS a double-tap
     const now = Date.now();
     const dx = Math.abs(e.clientX - lastTapX);
     const dy = Math.abs(e.clientY - lastTapY);
-    const isDoubleTap = (now - lastTapTime < 280 && dx < 25 && dy < 25);
+    if (now - lastTapTime < 280 && dx < 25 && dy < 25) {
+      setTool('eraser');
+      showFloatingPicker(e.clientX, e.clientY);
+      lastTapTime = 0;
+      return;
+    }
     lastTapTime = now;
     lastTapX = e.clientX;
     lastTapY = e.clientY;
-
-    if (isDoubleTap) {
-      setTool('eraser');
-      showFloatingPicker(e.clientX, e.clientY);
-      return; // don't draw on double-tap
-    }
-
     activePencilId = e.pointerId;
   }
 
-  // Start drawing immediately — no delays
-  canvasRect = canvas.getBoundingClientRect();
+  snapshotUndo();
   drawing = true;
-  prevPoint = {
-    x: e.clientX - canvasRect.left,
-    y: e.clientY - canvasRect.top,
-    pressure: e.pressure > 0 ? e.pressure : 0.4,
-    altitude: e.altitudeAngle ?? Math.PI / 2
-  };
-
-  // Paint first dot instantly
-  drawSegment(prevPoint, prevPoint);
+  currentPoints = [getPoint(e)];
+  beginStroke();
+  updateStroke();
 }, { passive: false });
 
 canvas.addEventListener('pointermove', (e) => {
   e.preventDefault();
-  e.stopPropagation();
-  if (!drawing || !prevPoint || appMode !== 'draw') return;
+  if (!drawing || appMode !== 'draw') return;
   if (activePencilId !== null && e.pointerId !== activePencilId) return;
 
-  const rect = canvasRect; // use rect captured at stroke start — consistent coords
-  const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
-  for (const ev of events) {
-    const curr = {
-      x: ev.clientX - rect.left,
-      y: ev.clientY - rect.top,
-      pressure: ev.pressure > 0 ? ev.pressure : 0.4,
-      altitude: ev.altitudeAngle ?? Math.PI / 2
-    };
-    drawSegment(prevPoint, curr);
-    prevPoint = curr;
-  }
+  const evts = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+  for (const ev of evts) currentPoints.push(getPoint(ev));
+  updateStroke();
 }, { passive: false });
 
 canvas.addEventListener('pointerup', (e) => {
-  if (drawing) snapshotUndo();
-  if (e.pointerType === 'pen') activePencilId = null;
+  if (!drawing) return;
   drawing = false;
-  prevPoint = null;
+  commitStroke();
+  currentPoints = [];
+  if (e.pointerType === 'pen') activePencilId = null;
 });
 
 canvas.addEventListener('pointercancel', (e) => {
-  if (e.pointerType === 'pen') activePencilId = null;
   drawing = false;
-  prevPoint = null;
+  currentPoints = [];
+  committedSnapshot = null;
+  if (e.pointerType === 'pen') activePencilId = null;
 });
 
 canvas.addEventListener('pointerleave', (e) => {
-  if (e.pointerType === 'pen') {
-    activePencilId = null;
+  if (e.pointerType === 'pen' && drawing) {
     drawing = false;
-    prevPoint = null;
+    commitStroke();
+    currentPoints = [];
+    activePencilId = null;
   }
 });
 
